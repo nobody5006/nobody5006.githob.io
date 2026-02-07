@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>腎力生活 - 數據分析系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+        .tab-active { color: #059669; border-bottom: 4px solid #059669; }
+        .doctor-view-bg { background-color: #f1f5f9; }
+        .card-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); }
+        canvas { max-width: 100% !important; }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- 頂部切換 -->
+    <div class="flex bg-white shadow-md border-b sticky top-0 z-[100]">
+        <button onclick="switchView('patient')" id="patTab" class="flex-1 py-4 text-center font-black tab-active text-lg">病友端</button>
+        <button onclick="switchView('doctor')" id="docTab" class="flex-1 py-4 text-center font-black text-gray-400 text-lg">醫師管理端</button>
+    </div>
+
+    <!-- ================= 病友端介面 ================= -->
+    <div id="patientView" class="block p-4 space-y-4">
+        <div class="bg-gradient-to-br from-green-600 to-emerald-800 rounded-[2rem] p-6 text-white card-shadow">
+            <p class="text-sm opacity-80 mb-1 font-medium">今日剩餘蛋白質</p>
+            <h2 id="remainPro" class="text-5xl font-black tracking-tighter">22.5 <small class="text-lg font-bold">g</small></h2>
+            <div class="mt-4 flex gap-2">
+                <span class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold">同步時間: 15:45</span>
+            </div>
+        </div>
+
+        <div id="exerciseCard" class="bg-white p-6 rounded-[2rem] card-shadow border border-gray-100">
+            <div id="newBadge" class="hidden absolute -top-2 -right-2 bg-red-500 text-white text-[10px] px-3 py-1 rounded-full font-black animate-bounce">醫師更新</div>
+            <h3 id="currentExName" class="font-black text-gray-800 text-xl mb-2">椅子瑜珈</h3>
+            <p id="currentExDesc" class="text-gray-500 text-sm mb-6 font-medium">針對下肢血液循環設計，動作緩慢且安全。</p>
+            <button onclick="finishExercise()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-lg shadow-lg active:scale-95 transition">
+                完成處方
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= 醫師端介面 ================= -->
+    <div id="doctorView" class="hidden p-4 space-y-6 doctor-view-bg">
+        <!-- 醫師個人資訊 -->
+        <div class="flex items-center gap-4 bg-slate-800 text-white p-5 rounded-[2rem]">
+            <div class="w-14 h-14 bg-emerald-500 rounded-full flex items-center justify-center text-2xl font-black italic border-2 border-white/20">Dr</div>
+            <div>
+                <h2 class="font-black text-lg tracking-tight">李建國 醫師</h2>
+                <p class="text-[10px] opacity-70 font-bold uppercase tracking-widest">CKD Lifestyle Specialist</p>
+            </div>
+        </div>
+
+        <!-- 數據分析圖表區 -->
+        <div class="bg-white rounded-[2rem] p-6 card-shadow border border-slate-100">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="font-black text-slate-800 text-lg">病患週報分析 <span class="text-xs text-slate-400 ml-2 font-normal">#A8820</span></h3>
+                <i class="fas fa-file-download text-slate-400"></i>
+            </div>
+            
+            <!-- 圖表 1: 血壓趨勢 -->
+            <div class="mb-8">
+                <p class="text-xs font-black text-slate-400 uppercase mb-3 tracking-widest">收縮壓趨勢 (過去 7 天)</p>
+                <div class="h-48">
+                    <canvas id="bpChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 圖表 2: 營養依從性 -->
+            <div>
+                <p class="text-xs font-black text-slate-400 uppercase mb-3 tracking-widest">蛋白質攝取達成率 (%)</p>
+                <div class="h-48">
+                    <canvas id="proChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 處方調整區 -->
+        <div class="bg-white rounded-[2rem] p-6 card-shadow border border-slate-100">
+            <h3 class="font-black text-slate-800 text-lg mb-4 italic text-emerald-600">快速調整處方</h3>
+            <div class="space-y-4">
+                <select id="inputExName" class="w-full bg-slate-50 border-0 rounded-xl p-4 font-bold text-slate-700 outline-none">
+                    <option value="椅子瑜珈">椅子瑜珈 (低強度)</option>
+                    <option value="彈力帶抗阻">彈力帶抗阻 (中強度)</option>
+                    <option value="室內定點步行">室內定點步行 (低強度)</option>
+                </select>
+                <button onclick="pushPrescription()" class="w-full bg-emerald-600 text-white py-4 rounded-xl font-black text-lg shadow-lg active:scale-95 transition">
+                    發送更新至病友端
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 獎勵彈窗 -->
+    <div id="rewardModal" class="fixed inset-0 z-[200] hidden flex items-center justify-center p-6">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="bg-white rounded-[3rem] p-10 text-center relative z-10 max-w-sm w-full shadow-2xl">
+            <div class="text-6xl mb-4">🏆</div>
+            <h3 class="text-2xl font-black text-gray-800 mb-2">處方達標！</h3>
+            <p class="text-gray-500 mb-6 font-medium">您的運動數據已成功同步至李醫師端。</p>
+            <button onclick="closeReward()" class="w-full bg-green-600 text-white py-4 rounded-2xl font-black">收下鼓勵</button>
+        </div>
+    </div>
+
+    <script>
+        let bpChart, proChart;
+
+        // 初始化圖表
+        function initCharts() {
+            const ctxBp = document.getElementById('bpChart').getContext('2d');
+            const ctxPro = document.getElementById('proChart').getContext('2d');
+
+            // 模擬數據
+            const days = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
+            bpChart = new Chart(ctxBp, {
+                type: 'line',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: '收縮壓',
+                        data: [128, 132, 126, 140, 135, 124, 122],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 4,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#3b82f6',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 110, max: 150, grid: { color: '#f1f5f9' }, ticks: { font: { weight: 'bold' } } },
+                        x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                    }
+                }
+            });
+
+            proChart = new Chart(ctxPro, {
+                type: 'bar',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: '達成率',
+                        data: [95, 80, 100, 70, 85, 90, 95],
+                        backgroundColor: '#10b981',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 100, grid: { color: '#f1f5f9' }, ticks: { font: { weight: 'bold' } } },
+                        x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                    }
+                }
+            });
+        }
+
+        // 切換視圖與圖表重繪
+        function switchView(mode) {
+            const patView = document.getElementById('patientView');
+            const docView = document.getElementById('doctorView');
+            const patTab = document.getElementById('patTab');
+            const docTab = document.getElementById('docTab');
+
+            if (mode === 'doctor') {
+                patView.classList.add('hidden');
+                docView.classList.remove('hidden');
+                docTab.classList.add('tab-active');
+                docTab.classList.remove('text-gray-400');
+                patTab.classList.remove('tab-active');
+                patTab.classList.add('text-gray-400');
+                
+                // 延遲初始化圖表確保 DOM 已渲染
+                if (!bpChart) {
+                    setTimeout(initCharts, 100);
+                }
+            } else {
+                docView.classList.add('hidden');
+                patView.classList.remove('hidden');
+                patTab.classList.add('tab-active');
+                patTab.classList.remove('text-gray-400');
+                docTab.classList.remove('tab-active');
+                docTab.classList.add('text-gray-400');
+            }
+        }
+
+        function pushPrescription() {
+            const name = document.getElementById('inputExName').value;
+            document.getElementById('currentExName').innerText = name;
+            document.getElementById('newBadge').classList.remove('hidden');
+            alert('處方已推播！病友端顯示已同步。');
+        }
+
+        function finishExercise() {
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            document.getElementById('rewardModal').classList.remove('hidden');
+            document.getElementById('newBadge').classList.add('hidden');
+        }
+
+        function closeReward() {
+            document.getElementById('rewardModal').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
