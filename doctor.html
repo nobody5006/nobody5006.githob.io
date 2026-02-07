@@ -2,218 +2,364 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>腎力生活 - 數據分析系統</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>腎力生活 - 整合處方監控系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
-        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        :root { --ion-safe-area-top: 20px; --ion-safe-area-bottom: 20px; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; -webkit-tap-highlight-color: transparent; }
+        .safe-pb { padding-bottom: calc(env(safe-area-inset-bottom) + 5rem); }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
         .tab-active { color: #059669; border-bottom: 4px solid #059669; }
-        .doctor-view-bg { background-color: #f1f5f9; }
-        .card-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); }
-        canvas { max-width: 100% !important; }
+        .animate-pop { animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes pop { 0% { transform: scale(0.9); } 100% { transform: scale(1); } }
+        .doctor-view { background-color: #f1f5f9; }
+        .card-shadow { box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05); }
     </style>
 </head>
-<body class="pb-20">
+<body class="antialiased text-slate-800">
 
-    <!-- 頂部切換 -->
-    <div class="flex bg-white shadow-md border-b sticky top-0 z-[100]">
-        <button onclick="switchView('patient')" id="patTab" class="flex-1 py-4 text-center font-black tab-active text-lg">病友端</button>
-        <button onclick="switchView('doctor')" id="docTab" class="flex-1 py-4 text-center font-black text-gray-400 text-lg">醫師管理端</button>
-    </div>
+    <!-- 頂部切換與計數器 -->
+    <header class="sticky top-0 z-[100] glass border-b border-slate-200">
+        <div class="flex justify-between items-center px-4 pt-2">
+            <h1 class="text-xl font-black text-green-600 tracking-tighter">腎力生活 AI</h1>
+            <div class="bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
+                <span class="text-[10px] font-black text-blue-500 uppercase block">今日互動點擊</span>
+                <span id="globalClickCount" class="text-lg font-black text-blue-700 leading-none">0</span>
+            </div>
+        </div>
+        <div class="flex mt-2">
+            <button onclick="switchMode('patient')" id="patBtn" class="flex-1 py-3 font-bold tab-active">病友端</button>
+            <button onclick="switchMode('doctor')" id="docBtn" class="flex-1 py-3 font-bold text-slate-400">醫師端</button>
+        </div>
+    </header>
 
-    <!-- ================= 病友端介面 ================= -->
-    <div id="patientView" class="block p-4 space-y-4">
-        <div class="bg-gradient-to-br from-green-600 to-emerald-800 rounded-[2rem] p-6 text-white card-shadow">
-            <p class="text-sm opacity-80 mb-1 font-medium">今日剩餘蛋白質</p>
-            <h2 id="remainPro" class="text-5xl font-black tracking-tighter">22.5 <small class="text-lg font-bold">g</small></h2>
-            <div class="mt-4 flex gap-2">
-                <span class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold">同步時間: 15:45</span>
+    <!-- ================= 病友端內容 ================= -->
+    <main id="patientSection" class="p-4 space-y-5 animate-pop">
+        <!-- 健康狀況概覽 -->
+        <div class="bg-gradient-to-br from-green-600 to-emerald-800 rounded-[2.5rem] p-7 text-white shadow-xl relative overflow-hidden">
+            <div class="absolute -right-6 -top-6 w-32 h-32 bg-white/10 rounded-full"></div>
+            <p class="text-xs opacity-80 font-bold tracking-widest uppercase mb-1">今日剩餘蛋白質</p>
+            <div class="flex items-baseline gap-2">
+                <h2 id="remainPro" class="text-6xl font-black">22.5</h2>
+                <span class="text-xl font-bold opacity-90">g</span>
+            </div>
+            <div class="mt-6 flex gap-3 overflow-x-auto pb-1">
+                <div class="bg-white/20 px-4 py-2 rounded-2xl whitespace-nowrap"><i class="fas fa-heartbeat mr-2"></i>BP: 124/82</div>
+                <div class="bg-white/20 px-4 py-2 rounded-2xl whitespace-nowrap"><i class="fas fa-tint mr-2"></i>水: 1.2L</div>
             </div>
         </div>
 
-        <div id="exerciseCard" class="bg-white p-6 rounded-[2rem] card-shadow border border-gray-100">
-            <div id="newBadge" class="hidden absolute -top-2 -right-2 bg-red-500 text-white text-[10px] px-3 py-1 rounded-full font-black animate-bounce">醫師更新</div>
-            <h3 id="currentExName" class="font-black text-gray-800 text-xl mb-2">椅子瑜珈</h3>
-            <p id="currentExDesc" class="text-gray-500 text-sm mb-6 font-medium">針對下肢血液循環設計，動作緩慢且安全。</p>
-            <button onclick="finishExercise()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-lg shadow-lg active:scale-95 transition">
-                完成處方
+        <!-- 運動處方卡片 -->
+        <div id="exerciseCard" class="bg-white p-7 rounded-[2.5rem] card-shadow border border-slate-100 relative">
+            <div id="doctorUpdateBadge" class="hidden absolute -top-3 -right-3 bg-red-500 text-white text-[10px] px-3 py-1 rounded-full font-black animate-bounce shadow-lg">醫師更新</div>
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 id="exTitle" class="text-2xl font-black text-slate-800 tracking-tight">椅子瑜珈</h3>
+                    <p id="exDesc" class="text-slate-500 text-sm font-medium mt-1">提升下肢循環，減少水腫發生。</p>
+                </div>
+                <span id="exTime" class="bg-blue-50 text-blue-600 font-black px-4 py-1 rounded-full text-xs">15 分鐘</span>
+            </div>
+            <button onclick="completeExercise()" class="w-full bg-blue-600 text-white py-5 rounded-3xl font-black text-xl shadow-lg shadow-blue-200 active:scale-95 transition-all">
+                完成處方領獎勵
+            </button>
+        </div>
+
+        <!-- 飲食辨識入口 -->
+        <button onclick="openDietAI()" class="w-full bg-orange-50 p-6 rounded-[2.5rem] border-2 border-dashed border-orange-200 flex items-center gap-5 active:bg-orange-100 transition-colors">
+            <div class="bg-orange-500 w-16 h-16 rounded-3xl flex items-center justify-center text-white shadow-lg">
+                <i class="fas fa-camera text-3xl"></i>
+            </div>
+            <div class="text-left">
+                <span class="block font-black text-orange-900 text-lg">AI 拍照辨識</span>
+                <span class="text-orange-600 font-bold text-xs uppercase">即時分析磷、鈉、蛋白質</span>
+            </div>
+        </button>
+    </main>
+
+    <!-- ================= 醫師端內容 ================= -->
+    <main id="doctorSection" class="hidden p-4 space-y-6 doctor-view animate-pop">
+        <!-- 醫師身份 -->
+        <div class="bg-slate-800 p-6 rounded-[2.5rem] text-white flex items-center gap-4">
+            <div class="w-16 h-16 bg-emerald-500 rounded-full flex items-center justify-center text-3xl font-black italic">Dr</div>
+            <div>
+                <h2 class="text-xl font-black"> 醫師</h2>
+                <p class="text-[10px] opacity-60 font-bold uppercase tracking-widest tracking-tighter">腎臟病生活型態醫學專家</p>
+            </div>
+        </div>
+
+        <!-- 歷史報表分析 -->
+        <div class="bg-white p-6 rounded-[2.5rem] card-shadow space-y-8">
+            <div class="flex justify-between items-center">
+                <h3 class="font-black text-slate-800 text-lg">病患週報：#A8820</h3>
+                <span class="bg-slate-100 text-slate-500 text-[10px] px-3 py-1 rounded-full font-black tracking-tighter uppercase">Sync 3m ago</span>
+            </div>
+
+            <!-- 圖表區 -->
+            <div class="space-y-6">
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">血壓波動 (收縮壓)</p>
+                    <div class="h-40"><canvas id="bpChart"></canvas></div>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">蛋白質依從性 (%)</p>
+                    <div class="h-40"><canvas id="proChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI 預警與決策 -->
+        <div class="bg-white p-6 rounded-[2.5rem] card-shadow">
+            <h3 class="font-black text-slate-800 mb-4 flex items-center gap-2"><i class="fas fa-robot text-emerald-500"></i> AI 臨床預警</h3>
+            <div class="space-y-3">
+                <div class="bg-red-50 p-4 rounded-2xl flex justify-between items-center">
+                    <span class="text-sm font-bold text-red-900">飲食磷含量偏高</span>
+                    <span class="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded font-black">異常</span>
+                </div>
+                <div class="bg-green-50 p-4 rounded-2xl flex justify-between items-center">
+                    <span class="text-sm font-bold text-green-900">運動達成率穩定</span>
+                    <span class="bg-green-500 text-white text-[10px] px-2 py-0.5 rounded font-black">良好</span>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-slate-100 space-y-4">
+                <p class="text-xs font-black text-slate-400 uppercase">遠端調整處方</p>
+                <select id="newExSelect" class="w-full bg-slate-50 p-4 rounded-2xl font-bold outline-none border-0 ring-1 ring-slate-200">
+                    <option value="椅子瑜珈|15|下肢循環改善。">椅子瑜珈 (15分)</option>
+                    <option value="彈力帶訓練|20|中強度抗阻，預防肌流失。">彈力帶訓練 (20分)</option>
+                    <option value="定點踏步|10|輕量有氧運動。">定點踏步 (10分)</option>
+                </select>
+                <button onclick="syncPrescription()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-lg shadow-lg active:scale-95 transition-all">
+                    同步並推播更新
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= 互動 Modal 區 ================= -->
+    
+    <!-- 飲食辨識回饋 Modal -->
+    <div id="dietModal" class="fixed inset-0 z-[200] hidden flex items-end">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeDietAI()"></div>
+        <div class="relative bg-white w-full rounded-t-[3rem] p-8 shadow-2xl transition-transform transform translate-y-full" id="dietContent">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex gap-4 mb-6">
+                <div class="w-24 h-24 bg-slate-100 rounded-3xl overflow-hidden shadow-inner">
+                    <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=200&q=80" class="w-full h-full object-cover">
+                </div>
+                <div>
+                    <h4 class="text-2xl font-black">雞肉酪梨沙拉</h4>
+                    <span class="bg-green-100 text-green-700 text-[10px] px-3 py-1 rounded-full font-black uppercase mt-1 inline-block">AI 解析：適合食用</span>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <div class="bg-slate-50 p-4 rounded-2xl text-center">
+                    <span class="text-[10px] font-black text-slate-400 block mb-1">蛋白質</span>
+                    <span class="text-lg font-black text-emerald-600">14g</span>
+                </div>
+                <div class="bg-red-50 p-4 rounded-2xl text-center">
+                    <span class="text-[10px] font-black text-red-400 block mb-1">磷含量</span>
+                    <span class="text-lg font-black text-red-600">偏低</span>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-2xl text-center">
+                    <span class="text-[10px] font-black text-slate-400 block mb-1">鈉含量</span>
+                    <span class="text-lg font-black text-blue-600">正常</span>
+                </div>
+            </div>
+
+            <div class="bg-yellow-50 p-4 rounded-2xl mb-8 flex gap-3">
+                <i class="fas fa-lightbulb text-yellow-500 mt-1"></i>
+                <p class="text-xs font-bold text-yellow-800 leading-relaxed">
+                    此份餐點蛋白質適中，建議將起司份量減半，可更完美控制磷攝取。
+                </p>
+            </div>
+
+            <button onclick="confirmDiet()" class="w-full bg-orange-500 text-white py-5 rounded-3xl font-black text-xl shadow-lg active:scale-95 transition-all">
+                確認紀錄
             </button>
         </div>
     </div>
 
-    <!-- ================= 醫師端介面 ================= -->
-    <div id="doctorView" class="hidden p-4 space-y-6 doctor-view-bg">
-        <!-- 醫師個人資訊 -->
-        <div class="flex items-center gap-4 bg-slate-800 text-white p-5 rounded-[2rem]">
-            <div class="w-14 h-14 bg-emerald-500 rounded-full flex items-center justify-center text-2xl font-black italic border-2 border-white/20">Dr</div>
-            <div>
-                <h2 class="font-black text-lg tracking-tight">李建國 醫師</h2>
-                <p class="text-[10px] opacity-70 font-bold uppercase tracking-widest">CKD Lifestyle Specialist</p>
-            </div>
-        </div>
-
-        <!-- 數據分析圖表區 -->
-        <div class="bg-white rounded-[2rem] p-6 card-shadow border border-slate-100">
-            <div class="flex justify-between items-center mb-6">
-                <h3 class="font-black text-slate-800 text-lg">病患週報分析 <span class="text-xs text-slate-400 ml-2 font-normal">#A8820</span></h3>
-                <i class="fas fa-file-download text-slate-400"></i>
-            </div>
-            
-            <!-- 圖表 1: 血壓趨勢 -->
-            <div class="mb-8">
-                <p class="text-xs font-black text-slate-400 uppercase mb-3 tracking-widest">收縮壓趨勢 (過去 7 天)</p>
-                <div class="h-48">
-                    <canvas id="bpChart"></canvas>
+    <!-- 運動獎勵 Achievement Modal -->
+    <div id="rewardModal" class="fixed inset-0 z-[300] hidden flex items-center justify-center p-6">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
+        <div class="relative bg-white w-full max-w-sm rounded-[3rem] p-10 text-center shadow-2xl animate-pop">
+            <div class="text-7xl mb-4">🏆</div>
+            <h3 class="text-3xl font-black text-slate-800 mb-2">處方達標！</h3>
+            <p class="text-slate-500 font-medium mb-8">醫師已收到您的運動數據回傳。</p>
+            <div class="flex justify-center gap-4 mb-8">
+                <div class="bg-yellow-50 p-4 rounded-3xl border border-yellow-100">
+                    <span class="text-[10px] font-black text-yellow-600 block mb-1 uppercase">獲得金幣</span>
+                    <span class="text-2xl font-black text-yellow-700">+10</span>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-3xl border border-blue-100">
+                    <span class="text-[10px] font-black text-blue-600 block mb-1 uppercase">累積積分</span>
+                    <span class="text-2xl font-black text-blue-700">1,250</span>
                 </div>
             </div>
-
-            <!-- 圖表 2: 營養依從性 -->
-            <div>
-                <p class="text-xs font-black text-slate-400 uppercase mb-3 tracking-widest">蛋白質攝取達成率 (%)</p>
-                <div class="h-48">
-                    <canvas id="proChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- 處方調整區 -->
-        <div class="bg-white rounded-[2rem] p-6 card-shadow border border-slate-100">
-            <h3 class="font-black text-slate-800 text-lg mb-4 italic text-emerald-600">快速調整處方</h3>
-            <div class="space-y-4">
-                <select id="inputExName" class="w-full bg-slate-50 border-0 rounded-xl p-4 font-bold text-slate-700 outline-none">
-                    <option value="椅子瑜珈">椅子瑜珈 (低強度)</option>
-                    <option value="彈力帶抗阻">彈力帶抗阻 (中強度)</option>
-                    <option value="室內定點步行">室內定點步行 (低強度)</option>
-                </select>
-                <button onclick="pushPrescription()" class="w-full bg-emerald-600 text-white py-4 rounded-xl font-black text-lg shadow-lg active:scale-95 transition">
-                    發送更新至病友端
-                </button>
-            </div>
+            <button onclick="closeReward()" class="w-full bg-slate-900 text-white py-5 rounded-3xl font-black text-xl">繼續努力</button>
         </div>
     </div>
 
-    <!-- 獎勵彈窗 -->
-    <div id="rewardModal" class="fixed inset-0 z-[200] hidden flex items-center justify-center p-6">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-        <div class="bg-white rounded-[3rem] p-10 text-center relative z-10 max-w-sm w-full shadow-2xl">
-            <div class="text-6xl mb-4">🏆</div>
-            <h3 class="text-2xl font-black text-gray-800 mb-2">處方達標！</h3>
-            <p class="text-gray-500 mb-6 font-medium">您的運動數據已成功同步至李醫師端。</p>
-            <button onclick="closeReward()" class="w-full bg-green-600 text-white py-4 rounded-2xl font-black">收下鼓勵</button>
-        </div>
-    </div>
+    <!-- 底部導覽 -->
+    <nav class="fixed bottom-0 w-full glass border-t border-slate-200 px-10 py-5 flex justify-between items-center safe-pb z-50 shadow-2xl">
+        <i class="fas fa-th-large text-2xl text-green-600"></i>
+        <i class="fas fa-history text-2xl text-slate-300"></i>
+        <i class="fas fa-user-circle text-2xl text-slate-300"></i>
+    </nav>
 
     <script>
+        let clickCount = 0;
         let bpChart, proChart;
 
-        // 初始化圖表
-        function initCharts() {
-            const ctxBp = document.getElementById('bpChart').getContext('2d');
-            const ctxPro = document.getElementById('proChart').getContext('2d');
-
-            // 模擬數據
-            const days = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
-
-            bpChart = new Chart(ctxBp, {
-                type: 'line',
-                data: {
-                    labels: days,
-                    datasets: [{
-                        label: '收縮壓',
-                        data: [128, 132, 126, 140, 135, 124, 122],
-                        borderColor: '#3b82f6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                        fill: true,
-                        tension: 0.4,
-                        borderWidth: 4,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#fff',
-                        pointBorderColor: '#3b82f6',
-                        pointBorderWidth: 2
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { min: 110, max: 150, grid: { color: '#f1f5f9' }, ticks: { font: { weight: 'bold' } } },
-                        x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
-                    }
-                }
-            });
-
-            proChart = new Chart(ctxPro, {
-                type: 'bar',
-                data: {
-                    labels: days,
-                    datasets: [{
-                        label: '達成率',
-                        data: [95, 80, 100, 70, 85, 90, 95],
-                        backgroundColor: '#10b981',
-                        borderRadius: 8
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { min: 0, max: 100, grid: { color: '#f1f5f9' }, ticks: { font: { weight: 'bold' } } },
-                        x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
-                    }
-                }
-            });
+        function updateClicks() {
+            clickCount++;
+            document.getElementById('globalClickCount').innerText = clickCount;
+            if (window.navigator.vibrate) window.navigator.vibrate(5);
         }
 
-        // 切換視圖與圖表重繪
-        function switchView(mode) {
-            const patView = document.getElementById('patientView');
-            const docView = document.getElementById('doctorView');
-            const patTab = document.getElementById('patTab');
-            const docTab = document.getElementById('docTab');
+        function switchMode(mode) {
+            updateClicks();
+            const patView = document.getElementById('patientSection');
+            const docView = document.getElementById('doctorSection');
+            const patBtn = document.getElementById('patBtn');
+            const docBtn = document.getElementById('docBtn');
 
             if (mode === 'doctor') {
                 patView.classList.add('hidden');
                 docView.classList.remove('hidden');
-                docTab.classList.add('tab-active');
-                docTab.classList.remove('text-gray-400');
-                patTab.classList.remove('tab-active');
-                patTab.classList.add('text-gray-400');
-                
-                // 延遲初始化圖表確保 DOM 已渲染
-                if (!bpChart) {
-                    setTimeout(initCharts, 100);
-                }
+                docBtn.classList.add('tab-active');
+                docBtn.classList.remove('text-slate-400');
+                patBtn.classList.remove('tab-active');
+                patBtn.classList.add('text-slate-400');
+                if (!bpChart) initCharts();
             } else {
                 docView.classList.add('hidden');
                 patView.classList.remove('hidden');
-                patTab.classList.add('tab-active');
-                patTab.classList.remove('text-gray-400');
-                docTab.classList.remove('tab-active');
-                docTab.classList.add('text-gray-400');
+                patBtn.classList.add('tab-active');
+                patBtn.classList.remove('text-slate-400');
+                docBtn.classList.remove('tab-active');
+                docBtn.classList.add('text-slate-400');
             }
         }
 
-        function pushPrescription() {
-            const name = document.getElementById('inputExName').value;
-            document.getElementById('currentExName').innerText = name;
-            document.getElementById('newBadge').classList.remove('hidden');
-            alert('處方已推播！病友端顯示已同步。');
+        // --- 飲食 AI 功能 ---
+        function openDietAI() {
+            updateClicks();
+            const modal = document.getElementById('dietModal');
+            const content = document.getElementById('dietContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => content.classList.remove('translate-y-full'), 10);
         }
 
-        function finishExercise() {
-            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        function closeDietAI() {
+            const content = document.getElementById('dietContent');
+            content.classList.add('translate-y-full');
+            setTimeout(() => document.getElementById('dietModal').classList.add('hidden'), 300);
+        }
+
+        function confirmDiet() {
+            updateClicks();
+            let current = parseFloat(document.getElementById('remainPro').innerText);
+            document.getElementById('remainPro').innerText = (current - 14).toFixed(1);
+            closeDietAI();
+        }
+
+        // --- 運動獎勵功能 ---
+        function completeExercise() {
+            updateClicks();
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#059669', '#3b82f6', '#fbbf24']
+            });
             document.getElementById('rewardModal').classList.remove('hidden');
-            document.getElementById('newBadge').classList.add('hidden');
+            document.getElementById('doctorUpdateBadge').classList.add('hidden');
         }
 
         function closeReward() {
             document.getElementById('rewardModal').classList.add('hidden');
+        }
+
+        // --- 醫師遠端同步功能 ---
+        function syncPrescription() {
+            updateClicks();
+            const val = document.getElementById('newExSelect').value.split('|');
+            const btn = event.currentTarget;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 同步中...';
+            
+            setTimeout(() => {
+                // 更新病友端內容
+                document.getElementById('exTitle').innerText = val[0];
+                document.getElementById('exTime').innerText = val[1] + ' 分鐘';
+                document.getElementById('exDesc').innerText = val[2];
+                
+                // 顯示標籤
+                document.getElementById('doctorUpdateBadge').classList.remove('hidden');
+                
+                btn.innerHTML = '<i class="fas fa-check mr-2"></i> 同步成功';
+                setTimeout(() => btn.innerHTML = '同步並推播更新', 2000);
+                alert('處方已成功遠端更新！');
+            }, 800);
+        }
+
+        // --- 圖表初始化 ---
+        function initCharts() {
+            const days = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+            
+            // 血壓圖
+            new Chart(document.getElementById('bpChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        data: [126, 128, 134, 142, 131, 124, 122],
+                        borderColor: '#3b82f6',
+                        borderWidth: 4,
+                        tension: 0.4,
+                        pointRadius: 0,
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.05)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 110, max: 150, ticks: { font: { weight: 'bold' } }, grid: { borderDash: [5, 5] } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 蛋白質依從性
+            new Chart(document.getElementById('proChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        data: [90, 85, 100, 75, 80, 95, 100],
+                        backgroundColor: '#10b981',
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 100, ticks: { font: { weight: 'bold' } }, grid: { borderDash: [5, 5] } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
         }
     </script>
 </body>
